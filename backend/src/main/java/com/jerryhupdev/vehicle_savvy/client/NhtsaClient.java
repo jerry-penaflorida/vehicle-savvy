@@ -9,8 +9,9 @@ import org.springframework.web.client.RestClient;
 public class NhtsaClient {
     private final RestClient vpic;
 
-    public NhtsaClient(@Value("${app.nhtsa.vpic-base-url}") String vpicBaseUrl) {
-        this.vpic = RestClient.builder()
+    public NhtsaClient(RestClient.Builder builder,
+        @Value("${app.nhtsa.vpic-base-url}") String vpicBaseUrl) {
+        this.vpic = builder
                 .baseUrl(vpicBaseUrl)
                 .build();
     }

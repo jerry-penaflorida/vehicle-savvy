@@ -1,7 +1,7 @@
 # Vehicle Savvy: Working Plan
 
-> **Status:** Planning · **Started:** 2026-11-21 · **Last updated:** 2026-11-21 (renamed to Vehicle Savvy)
-> **Current phase:** B2 (VIN decode endpoint)
+> **Status:** Planning · **Started:** 2026-11-21 · **Last updated:** 2026-12-06 (backend roadmap; vPIC client tests)
+> **Current phase:** Backend roadmap step 3 (error handling + `@WebMvcTest`), see section 8
 
 A small **full-stack app** for looking up a vehicle by VIN and seeing its open safety recalls.
 - **Frontend:** React + **TypeScript** (Vite), hosted on **Vercel**
@@ -116,6 +116,7 @@ export interface ApiError { timestamp: string; status: number; error: string; co
 
 **Gotchas to handle:**
 - vPIC can return **HTTP 200 with an error inside** (e.g. an invalid VIN). Read `ErrorCode`, don't trust the status code alone.
+  - `ErrorCode` is a **comma-separated list**, not one number: `ABCDEFGHJKLMNPRST` returns `"1,7,400"` (1 = bad check digit, 7 = manufacturer not registered, 400 = invalid characters). A clean decode is `"0"`. `ErrorText` repeats each code with its message, and `AdditionalErrorText` / `SuggestedVIN` add detail. Captured in `backend/src/test/resources/vpic/decode-invalid-vin-response.json`.
 - Rate limiting → caching helps.
 - Model names may not match exactly between the two APIs → note any mismatches here.
 
@@ -509,6 +510,18 @@ Values that will likely change and must be updated: **OpenShift API server URL, 
 Each phase ends with something working. Check items off as I go.
 **Order:** Setup → Backend (B1–B9) → Frontend (F1–F7) → Delivery (D1–D5) → Polish. Frontend work can start once **B4** (summary endpoint) works locally.
 
+**Current backend roadmap (agreed 2026-12-06).** Hardening what exists before adding features, aimed at reliability, testing and delivery:
+1. ✅ Clean up committed `backend/bin/` and `.gitignore` (PR #3)
+2. ✅ `NhtsaClient` slice tests with `@RestClientTest` + `MockRestServiceServer`, captured vPIC fixtures: success, 200-with-error, 5xx, timeout
+3. Error handling (B5) + controller tests with `@WebMvcTest`
+4. Timeouts + a Resilience4j retry (B6)
+5. CI as a required check on `main` (D1)
+6. Actuator + request IDs
+7. GHCR image publishing
+8. Automated CD
+
+Dropped for now: a separate acceptance-test stage, JSON logging.
+
 ### Phase 0: Setup
 - [ ] Complete **Prerequisites A–C** (section 7b): tools installed and verified, GitHub / Red Hat / Vercel accounts created, Git configured
   - Red Hat sandbox and Vercel setup can wait until D2 and D4 (the 30-day sandbox clock starts when you activate it)
@@ -529,10 +542,10 @@ Each phase ends with something working. Check items off as I go.
 - **Done when:** health check is UP locally.
 
 #### B2: VIN decode endpoint
-- [ ] DTOs as `record`s: `VehicleResponse`, plus an internal `VpicResponse` mapping the NHTSA JSON
-- [ ] `NhtsaClient` (`@Component`) using `RestClient` to call DecodeVinValues
-- [ ] `VehicleService` (`@Service`) maps the NHTSA response to my clean DTO
-- [ ] `VehicleController` (`@RestController`): `GET /api/vehicles/{vin}`
+- [x] DTOs as `record`s: `VehicleResponse`, plus an internal `VpicResponse` mapping the NHTSA JSON
+- [x] `NhtsaClient` (`@Component`) using `RestClient` to call DecodeVinValues
+- [x] `VehicleService` (`@Service`) maps the NHTSA response to my clean DTO
+- [x] `VehicleController` (`@RestController`): `GET /api/vehicles/{vin}`
 - [ ] Test in Postman with the test VIN
 - **Learn:** DI via constructor, `@RestController`/`@GetMapping`/`@PathVariable`, `RestClient`, Jackson mapping, `@JsonProperty`
 - **Done when:** a real VIN returns clean JSON.
@@ -575,7 +588,7 @@ Each phase ends with something working. Check items off as I go.
 #### B8: Backend tests
 - [ ] **Unit:** `VehicleService` mapping logic (JUnit 5, Mockito)
 - [ ] **Controller:** `@WebMvcTest` + `MockMvc` (200, 400, error JSON shape)
-- [ ] **Client:** `MockRestServiceServer` (or WireMock) to fake NHTSA: success, error-in-200, timeout/500
+- [x] **Client:** `@RestClientTest` + `MockRestServiceServer` with captured vPIC fixtures (`src/test/resources/vpic/`): success, error-in-200, 500, timeout
 - [ ] Tests never call the real NHTSA
 - **Learn:** test layers, mocking external dependencies, avoiding flaky tests
 - **Done when:** `./gradlew test` passes offline.
@@ -840,6 +853,7 @@ vehicle-savvy/
 | 2026-11-21 | Planning | Added prerequisites (7b) and configuration (6c); D6 = public repo; D13 = secrets deferred; **renamed app to Vehicle Savvy (`vehicle-savvy`)**; VS Code as main editor (IntelliJ optional) | Phase 0: Prerequisites A–C |
 | 2026-11-22 | B1 | Repo created and plan pushed; Spring Boot 4.2 backend scaffolded (Gradle Kotlin DSL, Java 21, YAML config; deps: Web MVC, Validation, Actuator, Cache, DevTools); `.gitignore` files added; health check UP locally | B2: VIN decode endpoint |
 | 2026-12-06 | Planning | Chose trunk-based development / GitHub Flow over Git Flow (D14, **ADR-006**): short-lived branches → PR into `main`, CI gates merges, releases are `vX.Y.Z` tags | Finish B2; set up branch protection with D1 |
+| 2026-12-06 | Roadmap 1–2 | Agreed the 8-step backend roadmap (section 8). Stopped tracking `backend/bin/` (PR #3). `NhtsaClient` now takes Boot's injected `RestClient.Builder`; added `spring-boot-starter-restclient` (+ `-test`). Wrote `NhtsaClientTest` (`@RestClientTest` slice, captured vPIC JSON fixtures): success, 200-with-error, 500 → `HttpServerErrorException`, timeout → `ResourceAccessException`. Found vPIC `ErrorCode` is a comma-separated list | Roadmap 3: error handling + `@WebMvcTest` |
 
 ---
 

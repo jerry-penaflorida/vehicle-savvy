@@ -301,6 +301,7 @@ export const config = {
 | D11 | Styling | **Tailwind CSS** | ✅ Decided (2026-11-21) | Fast to build, responsive utilities, styles live next to the markup |
 | D12 | Package manager | npm | ✅ Decided | Comes with Node; simplest |
 | D13 | Secrets feature (e.g. keyed third-party API, admin token) | **None for now** | ⏸️ Deferred (2026-11-21) | Keeps setup simple; app has zero stored secrets. Free keyed vehicle APIs were too limited. Revisit later |
+| D14 | Branching strategy | **Trunk-based / GitHub Flow** (short-lived branches → PR into `main`; releases are tags) | ✅ Decided — **ADR-006** | Least merge overhead for a solo project with one environment; matches industry CI/CD practice |
 
 ---
 
@@ -315,6 +316,7 @@ Short records of *why* key decisions were made. Format: Context → Options → 
 | ADR-003 | Host the frontend on Vercel | ✅ Accepted | 2026-11-21 |
 | ADR-004 | Host the backend on Red Hat OpenShift (Developer Sandbox); GHCR images; manual deploys | ✅ Accepted (with changes) | 2026-11-21 |
 | ADR-005 | Frontend built with React + TypeScript + Vite | ✅ Accepted | 2026-11-21 |
+| ADR-006 | Trunk-based development (GitHub Flow) | ✅ Accepted | 2026-12-06 |
 
 ### ADR-001 · No database (stateless API) ✅
 - **Context:** The goal is to learn Spring Boot and practice integrations, not data modeling. A DB adds setup, cost and hosting complexity.
@@ -387,6 +389,18 @@ Deploy the backend to the **OpenShift Developer Sandbox (A)**. Optionally use **
 - **Decision:** **React + TypeScript + Vite**, as a client-side rendered (CSR) SPA.
 - **Why:** TypeScript types mirror the API contract and catch mismatches at compile time. Vite gives a fast dev server, a simple dev proxy and a static build. SSR (Next.js) isn't needed: there's one interactive page, no SEO requirement, and the data comes from a separate API.
 - **Consequences:** TS types must be kept in sync with backend DTOs (same-commit rule; OpenAPI generation as a stretch). Pure static hosting, so no server-side rendering or server functions; all data is fetched from the browser, which requires CORS on the backend.
+
+### ADR-006 · Trunk-based development (GitHub Flow) ✅
+- **Context:** Solo project, one deploy environment (OpenShift Developer Sandbox), CI on GitHub Actions. Need a branching model that keeps `main` releasable without ceremony.
+- **Options:** (a) **Trunk-based / GitHub Flow**: short-lived feature branches PR into `main` · (b) **Git Flow**: long-lived `develop` + `main`, plus release/hotfix branches.
+- **Decision:** **Trunk-based development (GitHub Flow).**
+  - Short-lived feature branches (hours to a few days) open a **PR into `main`**.
+  - **CI must pass** before a PR can merge (branch protection on `main`).
+  - Every merge to `main` **builds the image** and pushes it to GHCR (tagged by commit SHA).
+  - **Releases are Git tags** (`vX.Y.Z`, semantic versioning).
+  - **Later:** merge to `main` auto-deploys to a staging environment; a tag or manual approval **promotes the same image** to prod (build once, deploy many).
+- **Why not Git Flow:** a `develop` branch and release branches add merge overhead and drift with no payoff for one developer and a single environment.
+- **Consequences:** `main` must always be green and deployable. Unfinished work stays small or sits behind a config flag rather than on a long-lived branch. Rollback = redeploy the previous SHA/tag. Requires setting up branch protection and a tag-triggered workflow (see D1).
 
 ---
 
@@ -825,6 +839,7 @@ vehicle-savvy/
 | 2026-11-21 | Planning | Expanded to full stack: React + TypeScript frontend (ADR-005), API contract, frontend + delivery tracks | D10 = TanStack Query ✅, D11 = Tailwind ✅, D6 = public repo ✅. All decisions made. Next: Phase 0 |
 | 2026-11-21 | Planning | Added prerequisites (7b) and configuration (6c); D6 = public repo; D13 = secrets deferred; **renamed app to Vehicle Savvy (`vehicle-savvy`)**; VS Code as main editor (IntelliJ optional) | Phase 0: Prerequisites A–C |
 | 2026-11-22 | B1 | Repo created and plan pushed; Spring Boot 4.2 backend scaffolded (Gradle Kotlin DSL, Java 21, YAML config; deps: Web MVC, Validation, Actuator, Cache, DevTools); `.gitignore` files added; health check UP locally | B2: VIN decode endpoint |
+| 2026-12-06 | Planning | Chose trunk-based development / GitHub Flow over Git Flow (D14, **ADR-006**): short-lived branches → PR into `main`, CI gates merges, releases are `vX.Y.Z` tags | Finish B2; set up branch protection with D1 |
 
 ---
 

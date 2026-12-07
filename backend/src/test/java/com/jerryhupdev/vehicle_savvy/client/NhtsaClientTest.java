@@ -6,6 +6,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 import com.jerryhupdev.vehicle_savvy.dto.VpicDecodeResponse;
 import com.jerryhupdev.vehicle_savvy.dto.VpicDecodeResponse.VpicResult;
+import com.jerryhupdev.vehicle_savvy.exception.UpstreamServiceException;
 import java.net.SocketTimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -16,7 +17,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.HttpServerErrorException;
-import org.springframework.web.client.ResourceAccessException;
 
 @RestClientTest(
     components = NhtsaClient.class,
@@ -28,8 +28,8 @@ class NhtsaClientTest {
     private static final String INVALID_VIN = "INVALIDVIN123456";
 
     private static String decodeUrl(String vin) {
-    return BASE_URL + "/vehicles/DecodeVinValues/" + vin + "?format=json";
-}
+        return BASE_URL + "/vehicles/DecodeVinValues/" + vin + "?format=json";
+    }
 
     @Autowired
     private NhtsaClient client;
@@ -73,23 +73,24 @@ class NhtsaClientTest {
     }
 
     @Test
-    void decodeVinThrowsHttpServerError() {
+    void decodeVinThrowsUpstreamServiceExceptionWhenVpicReturns5xx() {
         mockServer.expect(requestTo(decodeUrl(VALID_VIN)))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withServerError());
 
         assertThatThrownBy(() -> client.decodeVin(VALID_VIN))
-                .isInstanceOf(HttpServerErrorException.class);
+                .isInstanceOf(UpstreamServiceException.class)
+                .hasCauseInstanceOf(HttpServerErrorException.class);
     }
     
     @Test
-    void decodeVinThrowsResourceAccessExceptionWhenVpicTimesOut() {
+    void decodeVinThrowsUpstreamServiceExceptionWhenVpicTimesOut() {
         mockServer.expect(requestTo(decodeUrl(VALID_VIN)))
                 .andExpect(method(HttpMethod.GET))
                 .andRespond(withException(new SocketTimeoutException("Simulated timeout")));
 
         assertThatThrownBy(() -> client.decodeVin(VALID_VIN))
-                .isInstanceOf(ResourceAccessException.class)
-                .hasCauseInstanceOf(SocketTimeoutException.class);
+                .isInstanceOf(UpstreamServiceException.class)
+                .hasRootCauseInstanceOf(SocketTimeoutException.class);
     }
 }
